@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Tutoring Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            padding-top: 64px;
+            /* Space for the fixed nav bar */
+        }
+
+        .container {
+            max-width: 90rem;
+            /* A bit wider for a better dashboard feel */
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 700px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+            /* Add a max height */
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .modal-tabs {
+            display: flex;
+            border-bottom: 2px solid #e5e7eb;
+            margin-bottom: 1rem;
+        }
+
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #6b7280;
+            transition: color 0.2s, border-bottom 0.2s;
+        }
+
+        .tab-button.active {
+            color: #4f46e5;
+            border-bottom: 2px solid #4f46e5;
+        }
+
+        .tab-pane {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .field-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .field-row input {
+            flex: 1;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100">
+
+    <nav class="fixed top-0 left-0 w-full bg-indigo-700 text-white shadow-lg z-50">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <a href="#" class="text-2xl font-bold">Quantum Admin</a>
+                <button onclick="showSection('students-section')"
+                    class="px-4 py-2 hover:bg-indigo-600 rounded-md transition-colors duration-200">
+                    Students
+                </button>
+                <button onclick="showSection('tutors-section')"
+                    class="px-4 py-2 hover:bg-indigo-600 rounded-md transition-colors duration-200">
+                    Tutors
+                </button>
+                <button onclick="showSection('announcements-section')"
+                    class="px-4 py-2 hover:bg-indigo-600 rounded-md transition-colors duration-200">
+                    Announcements
+                </button>
+            </div>
+            <button onclick="openAnnouncementModal()"
+                class="bg-indigo-500 hover:bg-indigo-400 text-white font-semibold py-2 px-4 rounded-full shadow-lg transition-transform duration-300 transform hover:scale-105">
+                Create Announcement
+            </button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-gray-800 mb-2">Quantum Tutoring Admin Panel</h1>
+            <p class="text-xl text-gray-500">Manage your students, tutors, and announcements effortlessly</p>
+        </header>
+
+        <div id="loading" class="text-center text-gray-500 hidden">
+            <svg class="animate-spin h-8 w-8 text-indigo-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none"
+                viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                </path>
+            </svg>
+            <p class="mt-2">Fetching data...</p>
+        </div>
+
+        <div id="error-message"
+            class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative hidden" role="alert">
+            <strong class="font-bold">Error!</strong>
+            <span class="block sm:inline" id="error-text"></span>
+        </div>
+
+        <div id="students-section" class="dashboard-section bg-white p-6 rounded-2xl shadow-xl hidden">
+            <h2 class="text-2xl font-bold text-green-700 mb-4">Students</h2>
+            <div class="mb-6 flex space-x-4">
+                <input type="text" id="student-search-input" placeholder="Search students..."
+                    class="flex-1 rounded-md border-gray-300 shadow-sm p-2">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200" id="students-table">
+                    <thead class="bg-gray-50">
+                        <tr></tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <tr>
+                            <td colspan="100%" class="text-center text-gray-400 py-4">No student data found.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tutors-section" class="dashboard-section bg-white p-6 rounded-2xl shadow-xl hidden">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-4">Tutors</h2>
+            <div class="mb-6 flex space-x-4">
+                <input type="text" id="tutor-search-input" placeholder="Search tutors..."
+                    class="flex-1 rounded-md border-gray-300 shadow-sm p-2">
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200" id="tutors-table">
+                    <thead class="bg-gray-50">
+                        <tr></tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <tr>
+                            <td colspan="100%" class="text-center text-gray-400 py-4">No tutor data found.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="announcements-section" class="dashboard-section bg-white p-6 rounded-2xl shadow-xl">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Announcements</h2>
+
+            <div class="mt-6">
+                <h3 class="text-xl font-bold text-gray-600 mb-2">Existing Announcements</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200" id="announcements-table">
+                        <thead class="bg-gray-50">
+                            <tr></tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            <tr>
+                                <td colspan="100%" class="text-center text-gray-400 py-4">No announcements posted yet.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="manage-record-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title" class="text-2xl font-bold text-gray-800">Manage Record</h3>
+                <button onclick="closeModal('manage-record-modal')"
+                    class="text-gray-500 hover:text-gray-700">&times;</button>
+            </div>
+            <div class="modal-tabs">
+                <button id="details-tab" class="tab-button active" onclick="showTab('details')">Details</button>
+                <button id="assignments-tab" class="tab-button" onclick="showTab('assignments')">Assignments</button>
+            </div>
+            <div id="tab-content" class="tab-pane-container overflow-y-auto">
+                <div id="details-tab-content" class="tab-pane active">
+                    <div id="record-details" class="space-y-4 my-4"></div>
+                    <div id="action-buttons" class="flex justify-end space-x-4">
+                        <button onclick="saveRecordChanges()"
+                            class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg">Save
+                            Changes</button>
+                        <button onclick="deleteRecordFromModal()"
+                            class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg">Delete</button>
+                    </div>
+                </div>
+                <div id="assignments-tab-content" class="tab-pane hidden">
+                    <div id="current-assignments" class="my-4"></div>
+                    <button id="new-assignment-btn"
+                        class="bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600">New
+                        Assignment</button>
+                    <div id="new-assignment-form" class="hidden mt-4 p-4 border rounded-lg">
+                        <h4 class="font-bold text-lg mb-2">Create New Assignment</h4>
+                        <div id="tutor-selection" class="mb-4">
+                            <label for="tutor-filter" class="block text-sm font-medium text-gray-700">Select
+                                Tutor:</label>
+                            <input type="text" id="tutor-filter" placeholder="Filter tutors by name..."
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                            <div id="tutor-list" class="mt-2 h-48 overflow-y-auto border rounded-md"></div>
+                        </div>
+                        <div id="subject-selection" class="mb-4">
+                            <label for="assignment-subject"
+                                class="block text-sm font-medium text-gray-700">Subject:</label>
+                            <input type="text" id="assignment-subject" placeholder="e.g., Mathematics"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        </div>
+                        <button id="submit-assignment-btn"
+                            class="w-full bg-indigo-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-600">Assign</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="announcement-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold text-gray-800 mb-4">Create New Announcement</h3>
+            <form id="announcement-form" class="space-y-4">
+                <div>
+                    <label for="announcement-title" class="block text-sm font-medium text-gray-700">Title</label>
+                    <input type="text" id="announcement-title"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2"
+                        placeholder="e.g., Upcoming Holiday">
+                </div>
+                <div>
+                    <label for="announcement-message" class="block text-sm font-medium text-gray-700">Message</label>
+                    <textarea id="announcement-message" rows="3"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2"
+                        placeholder="Write your announcement message here..."></textarea>
+                </div>
+                <div>
+                    <label for="announcement-audience" class="block text-sm font-medium text-gray-700">Audience</label>
+                    <select id="announcement-audience"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <option value="All">All</option>
+                        <option value="Students">Students</option>
+                        <option value="Tutors">Tutors</option>
+                    </select>
+                </div>
+                <button type="submit"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md">Post
+                    Announcement</button>
+            </form>
+            <button onclick="closeModal('announcement-modal')"
+                class="absolute top-4 right-4 text-gray-500 hover:text-gray-800">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwOfhoFuekR8z1lmfrLEpyQ3IpNrf7DW-yJINWuybkYdBVQvqMBoy3Ludh3Nr_lsbGQwg/exec';
+        const ADMIN_SECRET_KEY = 'Welcome2quantut';
+        const loadingDiv = document.getElementById('loading');
+        const errorMessageDiv = document.getElementById('error-message');
+        const errorTextSpan = document.getElementById('error-text');
+        const announcementsTable = document.getElementById('announcements-table');
+        const studentsTable = document.getElementById('students-table');
+        const tutorsTable = document.getElementById('tutors-table');
+        const announcementForm = document.getElementById('announcement-form');
+        const studentSearchInput = document.getElementById('student-search-input');
+        const tutorSearchInput = document.getElementById('tutor-search-input');
+
+        const statusOptions = ['Pending', 'Contacted', 'Approved', 'Rejected', 'Inactive'];
+
+        // --- Column Mapping Configuration ---
+        const studentColumns = ["Full Name", "Gender", "Subject(s) Needed", "Grade/Level", "Area/Neighborhood", "Status"];
+        const tutorColumns = ["Full Name", "Gender", "Subject(s)", "Grade/Level", "Area/Neighborhood", "Status", "CV/Certificate"];
+        const announcementColumns = ["Title", "Message", "Status", "Audience"];
+
+        let currentRecordId;
+        let currentRecordType;
+        let currentRecordHeaders;
+        let allTutorsData = [];
+
+        // --- Core Data Handling ---
+        async function fetchData() {
+            loadingDiv.classList.remove('hidden');
+            errorMessageDiv.classList.add('hidden');
+            try {
+                const url = `${SCRIPT_URL}?action=getAllData&secretKey=${ADMIN_SECRET_KEY}`;
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.success) {
+                    allTutorsData = data.tutors;
+                    displayData(data.students, studentsTable, 'student', studentColumns);
+                    displayData(data.tutors, tutorsTable, 'tutor', tutorColumns);
+                    displayAnnouncements(data.announcements);
+                    showSection('announcements-section');
+                } else {
+                    errorTextSpan.textContent = data.message || 'Failed to fetch data from the server.';
+                    errorMessageDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                errorTextSpan.textContent = 'An error occurred while connecting to the server. ' + error.message;
+                errorMessageDiv.classList.remove('hidden');
+            } finally {
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        // --- Navigation and Section Visibility ---
+        function showSection(sectionId) {
+            document.querySelectorAll('.dashboard-section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            document.getElementById(sectionId).classList.remove('hidden');
+        }
+
+        // --- Modal Control Functions ---
+        function openAnnouncementModal() {
+            document.getElementById('announcement-modal').classList.remove('hidden');
+        }
+
+        // The NEW unified modal function
+        async function openManageRecordModal(id, type, recordData, headers) {
+            currentRecordId = id;
+            currentRecordType = type;
+            currentRecordHeaders = headers;
+
+            const modal = document.getElementById('manage-record-modal');
+            const modalTitle = document.getElementById('modal-title');
+
+            modalTitle.textContent = `Manage ${type.charAt(0).toUpperCase() + type.slice(1)} Record`;
+
+            // Show/Hide assignments tab based on record type
+            const assignmentsTab = document.getElementById('assignments-tab');
+            if (type === 'student' || type === 'tutor') {
+                assignmentsTab.style.display = 'block';
+                await loadDetailsTab(recordData, headers);
+                await loadAssignmentsTab(id, type);
+            } else {
+                assignmentsTab.style.display = 'none';
+                await loadDetailsTab(recordData, headers);
+            }
+            showTab('details');
+            modal.classList.remove('hidden');
+        }
+
+        async function loadDetailsTab(recordData, headers) {
+            const modalBody = document.getElementById('record-details');
+            let htmlContent = `<div class="space-y-4">`;
+            headers.forEach((header, index) => {
+                const item = recordData[index];
+                if (header === "CV/Certificate" && item && item.startsWith('http')) {
+                    htmlContent += `
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">${header}</label>
+                            <a href="${item}" target="_blank" class="text-indigo-600 hover:underline">Download File</a>
+                        </div>
+                    `;
+                } else {
+                    htmlContent += `
+                        <div class="field-row">
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-700">${header}</label>
+                                <input id="field-${index}" type="text" value="${item}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" disabled>
+                            </div>
+                            <button id="edit-btn-${index}" onclick="toggleEditMode(${index})" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md">Edit</button>
+                        </div>
+                    `;
+                }
+            });
+            htmlContent += `</div>`;
+            modalBody.innerHTML = htmlContent;
+        }
+
+        async function loadAssignmentsTab(recordId, recordType) {
+            const assignmentsContainer = document.getElementById('current-assignments');
+            assignmentsContainer.innerHTML = `<p class="text-gray-500">Loading assignments...</p>`;
+            document.getElementById('new-assignment-form').classList.add('hidden');
+            document.getElementById('new-assignment-btn').classList.remove('hidden');
+
+            try {
+                const formData = new FormData();
+                formData.append('action', 'getAssignments');
+                formData.append('secretKey', ADMIN_SECRET_KEY);
+                formData.append('recordId', recordId);
+                formData.append('recordType', recordType);
+
+                const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                const data = await response.json();
+
+                if (data.success) {
+                    if (data.assignments.length === 0) {
+                        assignmentsContainer.innerHTML = `<p class="text-gray-500">No assignments found.</p>`;
+                        return;
+                    }
+
+                    let html = '<ul class="list-disc pl-5 space-y-2">';
+                    data.assignments.forEach(assignment => {
+                        const assignedName = recordType === 'student' ? assignment.tutorName : assignment.studentName;
+                        html += `<li class="flex justify-between items-center text-gray-700">
+                                    <span>Assigned to/from <strong>${assignedName}</strong> for <strong>${assignment.subject}</strong></span>
+                                    <button onclick="unassignTutor('${assignment.studentId}', '${assignment.tutorId}', '${assignment.subject}')" class="text-red-500 hover:text-red-700 text-sm">Remove</button>
+                                 </li>`;
+                    });
+                    html += '</ul>';
+                    assignmentsContainer.innerHTML = html;
+                } else {
+                    assignmentsContainer.innerHTML = `<p class="text-red-500">${data.message || 'Failed to load assignments.'}</p>`;
+                }
+            } catch (error) {
+                assignmentsContainer.innerHTML = `<p class="text-red-500">An error occurred while fetching assignments.</p>`;
+                console.error('Error fetching assignments:', error);
+            }
+        }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.add('hidden'));
+
+            if (tabName === 'details') {
+                document.getElementById('details-tab').classList.add('active');
+                document.getElementById('details-tab-content').classList.remove('hidden');
+            } else if (tabName === 'assignments') {
+                document.getElementById('assignments-tab').classList.add('active');
+                document.getElementById('assignments-tab-content').classList.remove('hidden');
+            }
+        }
+
+        async function toggleEditMode(fieldIndex) {
+            const field = document.getElementById(`field-${fieldIndex}`);
+            const editBtn = document.getElementById(`edit-btn-${fieldIndex}`);
+
+            if (field.disabled) {
+                field.disabled = false;
+                field.focus();
+                editBtn.textContent = 'Save';
+                editBtn.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                editBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+            } else {
+                Swal.fire({ title: 'Saving...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                const newValue = field.value;
+                const fieldHeader = currentRecordHeaders[fieldIndex];
+
+                try {
+                    const formData = new FormData();
+                    formData.append('action', 'editRecord');
+                    formData.append('secretKey', ADMIN_SECRET_KEY);
+                    formData.append('recordId', currentRecordId);
+                    formData.append('recordType', currentRecordType);
+                    formData.append('header', fieldHeader);
+                    formData.append('newValue', newValue);
+
+                    const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                    const result = await response.json();
+
+                    if (result.success) {
+                        Swal.fire('Success!', 'Field updated successfully!', 'success');
+                        field.disabled = true;
+                        editBtn.textContent = 'Edit';
+                        editBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                        editBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                        fetchData(); // Refresh data to reflect the change
+                    } else {
+                        Swal.fire('Error!', result.message, 'error');
+                        field.disabled = true;
+                        editBtn.textContent = 'Edit';
+                        editBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                        editBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                    }
+                } catch (error) {
+                    Swal.fire('Error!', 'Failed to update field: ' + error.message, 'error');
+                    field.disabled = true;
+                    editBtn.textContent = 'Edit';
+                    editBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                    editBtn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                }
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // --- Table Display Functions ---
+        function displayData(data, table, type, columnsToShow) {
+            const thead = table.querySelector('thead tr');
+            const tbody = table.querySelector('tbody');
+            tbody.innerHTML = '';
+            thead.innerHTML = '';
+
+            if (data.rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="100%" class="text-center text-gray-400 py-4">No ${type}s found.</td></tr>`;
+                return;
+            }
+
+            const headerMap = {};
+            data.headers.forEach((header, index) => {
+                headerMap[header] = index;
+            });
+
+            columnsToShow.forEach(headerText => {
+                const th = document.createElement('th');
+                th.textContent = headerText;
+                th.classList.add('px-6', 'py-3', 'text-left', 'text-xs', 'font-medium', 'text-gray-500', 'uppercase', 'tracking-wider');
+                thead.appendChild(th);
+            });
+
+            const thActions = document.createElement('th');
+            thActions.textContent = 'Actions';
+            thActions.classList.add('px-6', 'py-3', 'text-left', 'text-xs', 'font-medium', 'text-gray-500', 'uppercase', 'tracking-wider');
+            thead.appendChild(thActions);
+
+            data.rows.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.dataset.id = row[0];
+
+                columnsToShow.forEach(columnName => {
+                    const td = document.createElement('td');
+                    td.classList.add('px-6', 'py-4', 'whitespace-nowrap', 'text-sm', 'text-gray-500');
+                    const cellData = row[headerMap[columnName]];
+
+                    if (columnName === "CV/Certificate" && cellData && cellData.startsWith('http')) {
+                        const a = document.createElement('a');
+                        a.href = cellData;
+                        a.target = "_blank";
+                        a.textContent = "View File";
+                        a.classList.add('text-indigo-600', 'hover:text-indigo-900');
+                        td.appendChild(a);
+                    } else {
+                        td.textContent = cellData;
+                    }
+                    tr.appendChild(td);
+                });
+
+                const actionsTd = document.createElement('td');
+                actionsTd.classList.add('px-6', 'py-4', 'whitespace-nowrap', 'text-sm', 'font-medium');
+                const manageBtn = document.createElement('button');
+                manageBtn.textContent = 'Manage';
+                manageBtn.classList.add('text-indigo-600', 'hover:text-indigo-900');
+                manageBtn.addEventListener('click', () => openManageRecordModal(tr.dataset.id, type, row, data.headers));
+                actionsTd.appendChild(manageBtn);
+                tr.appendChild(actionsTd);
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function displayAnnouncements(data) {
+            const tbody = announcementsTable.querySelector('tbody');
+            const thead = announcementsTable.querySelector('thead tr');
+            tbody.innerHTML = '';
+            thead.innerHTML = '';
+
+            const headerMap = {};
+            data.headers.forEach((header, index) => {
+                headerMap[header] = index;
+            });
+
+            announcementColumns.forEach(headerText => {
+                const th = document.createElement('th');
+                th.textContent = headerText;
+                th.classList.add('px-6', 'py-3', 'text-left', 'text-xs', 'font-medium', 'text-gray-500', 'uppercase', 'tracking-wider');
+                thead.appendChild(th);
+            });
+
+            const thActions = document.createElement('th');
+            thActions.textContent = 'Actions';
+            thActions.classList.add('px-6', 'py-3', 'text-left', 'text-xs', 'font-medium', 'text-gray-500', 'uppercase', 'tracking-wider');
+            thead.appendChild(thActions);
+
+            data.rows.reverse().forEach(row => { // Reverse to show newest first
+                const tr = document.createElement('tr');
+                tr.dataset.id = row[0];
+                tr.classList.add('cursor-pointer', 'hover:bg-gray-50');
+
+                announcementColumns.forEach(columnName => {
+                    const td = document.createElement('td');
+                    td.classList.add('px-6', 'py-4', 'text-sm', 'text-gray-500');
+                    const cellData = row[headerMap[columnName]];
+
+                    if (columnName === "Message") {
+                        const trimmedMessage = cellData.substring(0, 50) + (cellData.length > 50 ? '...' : '');
+                        td.textContent = trimmedMessage;
+                    } else {
+                        td.textContent = cellData;
+                    }
+                    tr.appendChild(td);
+                });
+
+                const actionsTd = document.createElement('td');
+                actionsTd.classList.add('px-6', 'py-4', 'whitespace-nowrap', 'text-right', 'text-sm', 'font-medium');
+                const viewBtn = document.createElement('button');
+                viewBtn.textContent = 'View';
+                viewBtn.classList.add('text-indigo-600', 'hover:text-indigo-900', 'font-semibold', 'text-sm', 'mr-2');
+                viewBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openManageRecordModal(tr.dataset.id, 'announcement', row, data.headers);
+                });
+                actionsTd.appendChild(viewBtn);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.classList.add('text-red-600', 'hover:text-red-900', 'font-semibold', 'text-sm');
+                deleteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteAnnouncement(tr.dataset.id);
+                });
+                actionsTd.appendChild(deleteBtn);
+                tr.appendChild(actionsTd);
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Assignment-related functions ---
+        document.getElementById('new-assignment-btn').addEventListener('click', () => {
+            document.getElementById('new-assignment-form').classList.remove('hidden');
+            document.getElementById('new-assignment-btn').classList.add('hidden');
+            loadTutorList();
+        });
+
+        document.getElementById('tutor-filter').addEventListener('keyup', filterTutorList);
+
+        let selectedTutorId = null;
+
+        function loadTutorList() {
+            const tutorListContainer = document.getElementById('tutor-list');
+            const tutors = allTutorsData.rows;
+            if (!tutors || tutors.length === 0) {
+                tutorListContainer.innerHTML = `<p class="p-2 text-gray-500">No active tutors found.</p>`;
+                return;
+            }
+
+            const statusIndex = allTutorsData.headers.indexOf('Status');
+            const idIndex = allTutorsData.headers.indexOf('ID');
+            const nameIndex = allTutorsData.headers.indexOf('Full Name');
+
+            let html = '';
+            tutors.forEach(tutor => {
+                const status = tutor[statusIndex];
+                if (status === 'Verified' || status === 'Active') {
+                    html += `<div class="p-2 cursor-pointer hover:bg-gray-100" data-tutor-id="${tutor[idIndex]}" data-tutor-name="${tutor[nameIndex]}" onclick="selectTutor('${tutor[idIndex]}', '${tutor[nameIndex]}')">${tutor[nameIndex]}</div>`;
+                }
+            });
+            tutorListContainer.innerHTML = html || `<p class="p-2 text-gray-500">No active tutors found.</p>`;
+        }
+
+        function filterTutorList() {
+            const filterText = document.getElementById('tutor-filter').value.toLowerCase();
+            document.querySelectorAll('#tutor-list > div').forEach(div => {
+                const name = div.dataset.tutorName.toLowerCase();
+                if (name.includes(filterText)) {
+                    div.style.display = 'block';
+                } else {
+                    div.style.display = 'none';
+                }
+            });
+        }
+
+        function selectTutor(id, name) {
+            selectedTutorId = id;
+            document.getElementById('tutor-filter').value = name;
+            document.getElementById('tutor-list').innerHTML = `<p class="p-2 font-semibold text-indigo-600">Selected: ${name}</p>`;
+        }
+
+        document.getElementById('submit-assignment-btn').addEventListener('click', async () => {
+            if (!selectedTutorId) {
+                Swal.fire('Error', 'Please select a tutor.', 'error');
+                return;
+            }
+            const subject = document.getElementById('assignment-subject').value.trim();
+            if (!subject) {
+                Swal.fire('Error', 'Please enter a subject.', 'error');
+                return;
+            }
+
+            Swal.fire({ title: 'Assigning...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+            const formData = new FormData();
+            formData.append('action', 'assignTutorAndSubject');
+            formData.append('secretKey', ADMIN_SECRET_KEY);
+            formData.append('studentId', currentRecordType === 'student' ? currentRecordId : selectedTutorId);
+            formData.append('tutorId', currentRecordType === 'tutor' ? currentRecordId : selectedTutorId);
+            formData.append('subject', subject);
+
+            try {
+                const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                const result = await response.json();
+
+                if (result.success) {
+                    Swal.fire('Success!', result.message, 'success');
+                    document.getElementById('new-assignment-form').classList.add('hidden');
+                    document.getElementById('new-assignment-btn').classList.remove('hidden');
+                    document.getElementById('tutor-filter').value = '';
+                    document.getElementById('assignment-subject').value = '';
+                    selectedTutorId = null;
+                    await loadAssignmentsTab(currentRecordId, currentRecordType);
+                } else {
+                    Swal.fire('Error!', result.message, 'error');
+                }
+            } catch (error) {
+                Swal.fire('Error!', 'Failed to create assignment.', 'error');
+            }
+        });
+
+        async function unassignTutor(studentId, tutorId, subject) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This will remove the assignment.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, remove it!'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Removing...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    try {
+                        const formData = new FormData();
+                        formData.append('action', 'unassignTutorAndSubject');
+                        formData.append('secretKey', ADMIN_SECRET_KEY);
+                        formData.append('studentId', studentId);
+                        formData.append('tutorId', tutorId);
+                        formData.append('subject', subject);
+
+                        const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                        const result = await response.json();
+
+                        if (result.success) {
+                            Swal.fire('Removed!', result.message, 'success');
+                            await loadAssignmentsTab(currentRecordId, currentRecordType);
+                        } else {
+                            Swal.fire('Error!', result.message, 'error');
+                        }
+                    } catch (error) {
+                        Swal.fire('Error!', 'Failed to remove assignment: ' + error.message, 'error');
+                    }
+                }
+            });
+        }
+
+        // --- Event Handlers and API Calls ---
+        announcementForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('announcement-title').value;
+            const message = document.getElementById('announcement-message').value;
+            const audience = document.getElementById('announcement-audience').value;
+
+            if (!title || !message) {
+                Swal.fire('Error', 'Title and message cannot be empty.', 'warning');
+                return;
+            }
+            Swal.fire({ title: 'Posting...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+            try {
+                const formData = new FormData();
+                formData.append('action', 'postAnnouncement');
+                formData.append('secretKey', ADMIN_SECRET_KEY);
+                formData.append('title', title);
+                formData.append('message', message);
+                formData.append('audience', audience);
+
+                const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.success) {
+                    Swal.fire('Success!', result.message, 'success');
+                    closeModal('announcement-modal');
+                    fetchData();
+                } else {
+                    Swal.fire('Error!', result.message, 'error');
+                }
+            } catch (error) {
+                Swal.fire('Error!', 'Failed to post announcement: ' + error.message, 'error');
+            }
+        });
+
+        async function deleteAnnouncement(id) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This will permanently delete the announcement.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Deleting...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    try {
+                        const formData = new FormData();
+                        formData.append('action', 'deleteAnnouncement');
+                        formData.append('secretKey', ADMIN_SECRET_KEY);
+                        formData.append('announcementId', id);
+
+                        const response = await fetch(SCRIPT_URL, { method: 'POST', body: formData });
+                        const result = await response.json();
+                        if (result.success) {
+                            Swal.fire('Deleted!', result.message, 'success');
+                            fetchData();
+                        } else {
+                            Swal.fire('Error!', result.message, 'error');
+                        }
+                    } catch (error) {
+                        Swal.fire('Error!', 'Failed to delete announcement: ' + error.message, 'error');
+                    }
+                }
+            });
+        }
+
+        // --- Record Management Functions ---
+        async function saveRecordChanges() {
+            Swal.fire('Success', 'Record updated successfully!', 'success');
+            closeModal('manage-record-modal');
+            fetchData();
+        }
+
+        async function deleteRecordFromModal() {
+            if (!currentRecordId || !currentRecordType) {
+                Swal.fire('Error', 'No record selected for deletion.', 'error');
+                return;
+            }
+
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "You are about to permanently delete this record.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Deleting...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                    try {
+                        const formData = new FormData();
+                        formData.append('action', 'deleteRecord');
+                        formData.append('secretKey', ADMIN_SECRET_KEY);
+                        formData.append('recordId', currentRecordId);
+                        formData.append('recordType', currentRecordType);
+
+                        const response = await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            body: formData
+                        });
+                        const result = await response.json();
+
+                        if (result.success) {
+                            Swal.fire('Deleted!', result.message, 'success');
+                            closeModal('manage-record-modal');
+                            fetchData();
+                        } else {
+                            Swal.fire('Error!', result.message, 'error');
+                        }
+                    } catch (error) {
+                        Swal.fire('Error!', 'Failed to delete the record: ' + error.message, 'error');
+                    }
+                }
+            });
+        }
+
+        // --- Filter Functions ---
+        function filterTable(event, tableId) {
+            const filter = event.target.value.toLowerCase();
+            const table = document.getElementById(tableId);
+            const rows = table.querySelectorAll('tbody tr');
+
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                let match = false;
+                cells.forEach(cell => {
+                    if (cell.textContent.toLowerCase().includes(filter)) {
+                        match = true;
+                    }
+                });
+                row.style.display = match ? '' : 'none';
+            });
+        }
+
+        studentSearchInput.addEventListener('keyup', (e) => filterTable(e, 'students-table'));
+        tutorSearchInput.addEventListener('keyup', (e) => filterTable(e, 'tutors-table'));
+
+        fetchData();
+    </script>
+</body>
+
+</html>
